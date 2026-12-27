@@ -1,6 +1,6 @@
 /* 3D 时空沙盘：球面地球 + 世界各国轮廓 + 朝代疆域 + 丝绸之路 + 落点交互
  * 依赖全局 THREE（static/vendor/three.min.js），无 addon，离线可跑。
- * 世界轮廓来自 static/js/world.js（Natural Earth 110m 烘焙，教学示意，非现行国界）。
+ * 世界轮廓来自 static/js/world.js；中国边界依据官方标准行政区划，其余轮廓为教学示意。
  */
 (function (global) {
   'use strict';
@@ -1080,7 +1080,7 @@
       if (country) {
         if (this._hoverCountry !== country) this._showCountryOutline(country);
         this._hoverCountry = country;
-        this._showTip(e, country.name, country.name === '中国台湾' ? '中国省级行政区' : '国家 / 地区', 'Natural Earth 50m 教学示意，非现行国界');
+        this._showTip(e, country.name, '国家 / 地区', '中国边界依据官方标准行政区划；其余轮廓为课堂教学示意，非现行国界');
       } else {
         this._hoverCountry = null;
         this._hideTip();
