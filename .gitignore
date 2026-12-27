@@ -1,0 +1,26 @@
+# 运行时数据与日志（Render 免费档为临时盘，重启自动重建）
+data/
+logs/
+*.db
+*.db-journal
+
+# 本地隧道工具（不参与部署）
+tools/
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# 前端依赖
+node_modules/
+
+# 环境变量
+.env
+.env.local
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db

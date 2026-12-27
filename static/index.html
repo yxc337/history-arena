@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>智境学堂 · 丝绸之路历史时空</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23e8b84b%27/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/static/css/style.css?v=20261223strayfix1" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">丝路</div>
+    <div class="brand-text">
+      <h1>丝绸之路 · 历史时空</h1>
+      <p>循七朝疆域 · 走陆海古道 · 读历史风云</p>
+    </div>
+  </div>
+
+  <div class="userbox">
+    <div class="user-meta">
+      <b id="userName">加载中…</b>
+    </div>
+    <div class="avatar" id="userAvatar">学</div>
+  </div>
+</header>
+
+<main class="stage">
+  <!-- ===================== 3D 视口 ===================== -->
+  <section class="viewport">
+    <div id="scene"></div>
+    <div class="scene-loading" id="sceneLoading">正在构建 3D 历史沙盘…</div>
+    <div class="labels" id="labels"></div>
+    <div class="vignette"></div>
+
+    <div class="hud">
+      <div class="hud-dynasty">
+        <span class="hud-name" id="hudDynasty">秦</span>
+        <span class="hud-range" id="hudRange">前221 — 前207</span>
+        <span class="hud-slogan" id="hudSlogan">六王毕，四海一</span>
+      </div>
+      <div class="hud-readout">
+        <span>时间 <b id="hudYear">公元前 221 年</b></span>
+        <span class="dot"></span>
+        <span>落点 <b id="hudCoord">未选择</b></span>
+        <span class="dot"></span>
+        <span>状态 <b id="hudState">自由探索</b></span>
+      </div>
+    </div>
+
+    <div class="legend silk-mode">
+      <div><i class="sw territory"></i>疆域示意</div>
+      <div class="legend-silk"><i class="sw land"></i>陆上丝路</div>
+      <div class="legend-silk"><i class="sw sea"></i>海上丝路</div>
+      <div class="legend-silk"><i class="sw site"></i>丝路节点</div>
+      <div class="legend-battle"><i class="sw battle"></i>重大战役</div>
+      <div><i class="sw country"></i>世界轮廓</div>
+    </div>
+    <p class="map-disclaimer">疆域与国界均为课堂教学示意，非现行国界 / 测绘依据；悬停国家轮廓可查看国名。</p>
+
+    <div class="viewtools">
+      <button id="btnMapMode" class="ghost-btn map-mode-switch silk" title="切换到战役地球">⇄ 丝路地球</button>
+      <button id="btnReset" class="ghost-btn" title="回到默认视角">重置视角</button>
+      <button id="btnChina" class="ghost-btn" title="聚焦中国历史区域">中国</button>
+      <button id="btnSilk" class="ghost-btn" title="查看丝绸之路全景">丝路全景</button>
+      <button id="btnWorld" class="ghost-btn" title="查看世界地图">世界</button>
+      <button id="btnRoute" class="ghost-btn active" title="自由探索时丝路始终显示" hidden>丝路</button>
+      <button id="btnMarkers" class="ghost-btn active" title="显示/隐藏节点">节点</button>
+      <button id="btnBattles" class="ghost-btn active" title="显示/隐藏重大战役" hidden>战役</button>
+      <select id="sceneQuality" class="quality-select" title="3D 画质">
+        <option value="high">高画质</option>
+        <option value="low">流畅模式</option>
+      </select>
+    </div>
+
+    <div class="timeline">
+      <div class="timeline-head">
+        <span>时间轴</span>
+        <button class="timeline-play" id="btnPlayTimeline">▶ 自动演替</button>
+        <b id="timelineYear">公元前 221 年</b>
+        <span class="timeline-tip">拖动切换朝代疆域 · 点击下方朝代刻度可快速跳转</span>
+      </div>
+      <input id="yearSlider" type="range" min="-260" max="1949" step="1" value="-221" />
+      <div class="ticks" id="ticks"></div>
+    </div>
+
+    <div class="battle-card" id="battleCard" hidden>
+      <button class="battle-close" id="battleClose" title="关闭">×</button>
+      <div class="battle-kind" id="battleKind">重大战役</div>
+      <h3 id="battleName">—</h3>
+      <div class="battle-meta"><span id="battleYear"></span><span id="battleResult" class="battle-result"></span></div>
+      <p class="battle-sides" id="battleSides"></p>
+      <p class="battle-tactic" id="battleTactic"></p>
+      <p class="battle-desc" id="battleDesc"></p>
+      <div class="battle-keypoints" id="battleKeypoints"></div>
+      <details class="battle-section" open><summary>战役背景</summary><p id="battleBackground"></p></details>
+      <details class="battle-section"><summary>战役经过</summary><p id="battleCourse"></p></details>
+      <details class="battle-section"><summary>历史影响</summary><p id="battleSignificance"></p></details>
+      <details class="battle-section"><summary>战场与兵力说明</summary><p id="battlefield"></p><p id="battleForces"></p></details>
+      <div class="battle-actions">
+        <button class="ghost-btn" id="battlePlan">显示战术路线</button>
+        <button class="ghost-btn" id="battleAskAI">问 AI 导师</button>
+        <button class="ghost-btn" id="battleFocus">所属朝代疆域</button>
+      </div>
+    </div>
+
+    <div class="scene-hint" id="sceneHint">在地球上点击任意位置即可落点（当前为自由探索）</div>
+  </section>
+
+  <!-- ===================== 右侧功能面板 ===================== -->
+  <aside class="sidebar">
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-panel="lab">实操任务</button>
+      <button class="tab" data-panel="exam">测评</button>
+      <button class="tab" data-panel="pk">多人 PK</button>
+      <button class="tab" data-panel="tutor">AI 导师</button>
+      <button class="tab" data-panel="compare">朝代对比</button>
+      <button class="tab" data-panel="trade">丝路贸易</button>
+      <button class="tab" data-panel="profile">我的成长</button>
+      <button class="tab" data-panel="mission">主线任务</button>
+    </nav>
+
+    <!-- 实操 -->
+    <section class="panel active" id="panel-lab">
+      <div class="panel-head">
+        <h2>丝路逐步解锁</h2>
+        <span class="pill" id="labProgress">已达标 0 项</span>
+      </div>
+      <div class="card" id="dynCard">
+        <div class="dyn-top"><h3 id="dynName">—</h3><span class="dyn-range" id="dynRange">—</span></div>
+        <p class="dyn-slogan" id="dynSlogan">—</p>
+        <p class="dyn-map-period" id="dynMapPeriod">—</p>
+        <p class="dyn-map-note" id="dynMapNote">—</p>
+        <ul class="dyn-facts" id="dynFacts"></ul>
+        <div class="dyn-battles" id="dynBattles"></div>
+      </div>
+      <div class="card task-card">
+        <div class="task-top">
+          <span class="tag" id="taskType">朝代定位</span>
+          <span class="tag ghost" id="taskDifficulty">普通</span>
+        </div>
+        <div class="journey-progress" id="journeyProgress">
+          <div class="journey-progress-head"><span id="journeyStage">自由探索 · 完整丝路</span><b id="journeyCount">0 / 19</b></div>
+          <div class="journey-bar"><i id="journeyBar" style="width:0%"></i></div>
+          <div class="journey-steps" id="journeySteps"></div>
+          <p class="hint" id="journeyHint">开始实操后，完整路线将隐藏，从长安开始逐站点亮。</p>
+        </div>
+        <h3 id="taskTitle">丝路逐步解锁</h3>
+        <p id="taskPrompt">自由探索时可查看完整陆海丝路；开始实操后，按任务提示调整年份并定位节点，达标一站就解锁下一段路线。</p>
+        <ul class="task-target">
+          <li>目标：<b id="taskTarget">陆上 12 站 → 海上 7 站</b></li>
+          <li>有效年份：<b id="taskYears">按当前站点提示</b></li>
+          <li id="taskTolerance">容差：节点时间 ±5 年 / 空间 3.5°</li>
+        </ul>
+        <div class="row">
+          <button class="primary" id="btnStartLab">开始丝路实操</button>
+          <button class="ghost-btn" id="btnNextTask" style="display:none">下一站 →</button>
+        </div>
+        <button class="ghost-btn wide restart-lab-btn" id="btnRestartLab" style="display:none;margin-top:8px">↻ 重做实操任务（从长安开始新一轮）</button>
+        <button class="ghost-btn wide hint-unlock-btn" id="btnLabHint" style="display:none">💡 提示并点亮本节点</button>
+        <button class="ghost-btn wide finale-replay-btn" id="btnReplayFinale" style="display:none">🎬 重看丝路完结彩蛋</button>
+        <button class="ghost-btn wide" id="btnExitLab" style="display:none;margin-top:8px">退出实操，查看完整丝路</button>
+      </div>
+
+      <div class="card" id="labResultCard" hidden>
+        <div class="result-head">
+          <span class="score" id="labScore">30</span>
+          <div>
+            <b id="labVerdict">—</b>
+            <small id="labHint">—</small>
+          </div>
+        </div>
+        <div class="bars">
+          <div class="bar"><span>时间</span><div><i id="barTime"></i></div><b id="valTime">—</b></div>
+          <div class="bar"><span>空间</span><div><i id="barSpace"></i></div><b id="valSpace">—</b></div>
+        </div>
+        <button class="primary wide" id="btnToExam" hidden>解锁测评，去做 10 道题</button>
+      </div>
+
+      <div class="card muted">
+        <b>判分口径（后端 Python 权威计算）</b>
+        <p>时间维度按"存续区间 ± 容差"判定；空间维度用球面 Haversine 大圆角距，≤3.5° 判对。
+           双达标 100 分，单达标 60 分，均不达标 30 分。</p>
+      </div>
+    </section>
+
+    <!-- 测评 -->
+    <section class="panel" id="panel-exam">
+      <div class="panel-head">
+        <h2>单人测评</h2>
+        <span class="pill" id="examTimer">未开始</span>
+      </div>
+      <div id="examIntro" class="card">
+        <p>10 道题，包含史实识记、时空定位、知识迁移、3 道战役研判和 3D 场景题，交卷后由后端重算得分并生成五维雷达。</p>
+        <p class="hint">首次测评需先完成 1 项实操任务并达标；交卷后可使用独立新试卷重复测评。</p>
+        <button class="primary wide" id="btnStartExam" disabled>进入测评</button>
+      </div>
+      <div id="examBody" hidden>
+        <div class="exam-list" id="examList"></div>
+        <button class="primary wide" id="btnSubmitExam">交卷（后端判分）</button>
+      </div>
+      <div id="examResult" hidden>
+        <div class="card score-card">
+          <div class="big-score"><b id="examScore">0</b><small>分</small></div>
+          <div class="mini-radar"><canvas id="radarCanvas" width="220" height="200"></canvas></div>
+        </div>
+        <div class="card" id="reviewList"></div>
+        <button class="primary wide" id="btnRestartExam">↻ 重新测评（新试卷）</button>
+        <button class="ghost-btn wide" id="btnBackExplore">回到探索</button>
+      </div>
+    </section>
+
+    <!-- PK -->
+    <section class="panel" id="panel-pk">
+      <div class="panel-head">
+        <h2>多人抢答 PK</h2>
+        <span class="pill" id="pkStatus">未连接</span>
+      </div>
+      <div class="card">
+        <div class="seg" id="pkMode">
+          <button class="active" data-mode="1v1">1v1 约战</button>
+          <button data-mode="class">课堂百人</button>
+        </div>
+        <label class="field">房间码<input id="roomCode" maxlength="12" /></label>
+        <div class="row">
+          <button class="primary" id="btnQuick">快速匹配</button>
+          <button class="ghost-btn" id="btnJoinRoom">加入房间</button>
+          <button class="ghost-btn" id="btnCopyCode">复制房号</button>
+        </div>
+        <div class="pk-meta">
+          <span>在线 <b id="pkMember">0</b> 人</span>
+          <select id="pkFilter" title="教师出题范围">
+            <option value="all">全部题型</option>
+            <option value="remembering">史实识记</option>
+            <option value="spatiotemporal">时空定位</option>
+            <option value="transfer">知识迁移</option>
+            <option value="scene">仅 3D 场景题</option>
+          </select>
+          <button class="primary" id="btnStartClass" hidden>老师开始答题</button>
+        </div>
+        <p class="hint">1v1 房间 3 秒内无人应战，自动启用"幽灵对手"历史答题回放；幽灵兜底局不计入主线"同场竞技"。真人加入后幽灵立即退场，其分数作废。</p>
+        <details class="custom-question">
+          <summary>教师自定义一道题（课堂模式）</summary>
+          <input id="cqStem" placeholder="题干" maxlength="160" />
+          <div class="custom-options">
+            <input id="cqA" placeholder="选项 A" maxlength="60" />
+            <input id="cqB" placeholder="选项 B" maxlength="60" />
+            <input id="cqC" placeholder="选项 C" maxlength="60" />
+            <input id="cqD" placeholder="选项 D" maxlength="60" />
+          </div>
+          <div class="row">
+            <select id="cqAnswer"><option value="0">答案 A</option><option value="1">答案 B</option><option value="2">答案 C</option><option value="3">答案 D</option></select>
+            <button class="ghost-btn" id="btnAddQuestion">加入本题库</button>
+          </div>
+          <input id="cqExplain" placeholder="解析（可选）" maxlength="240" />
+        </details>
+        <div class="sync-row">
+          <label class="field" style="margin-bottom:8px">教师投屏
+            <select id="syncDynasty"></select>
+          </label>
+          <div class="row">
+            <button class="ghost-btn" id="btnSyncDynasty">投屏朝代疆域</button>
+            <button class="ghost-btn" id="btnSyncPick">同步我的落点</button>
+          </div>
+          <p class="hint">教师选择朝代后，全班 3D 沙盘同步切换疆域并飞行到对应位置；也可把当前落点同步给房间。</p>
+        </div>
+      </div>
+      <div class="card" id="pkBoardCard">
+        <div class="pk-headline"><b id="pkRound">等待开始</b><span id="pkCountdown">—</span></div>
+        <div class="pk-timer-track"><i id="pkTimerBar"></i></div>
+        <div id="pkStem" class="pk-stem">连接后显示题目</div>
+        <div id="pkOptions" class="pk-options"></div>
+        <div id="pkMyResult" class="pk-my-result" aria-live="polite"></div>
+        <ol class="board" id="pkBoard"></ol>
+        <button class="primary wide" id="btnPkAgain" hidden>再来一局</button>
+      </div>
+      <div class="card muted" id="pkGhostNote" hidden>
+        <b>幽灵兜底已触发</b>
+        <p>对手由 SQLite 中的历史答题轨迹回放生成，仍走同一套服务端判分，保证公平。</p>
+      </div>
+    </section>
+
+    <!-- 导师 -->
+    <section class="panel" id="panel-tutor">
+      <div class="panel-head">
+        <h2>双向 3D 联动导师</h2>
+        <span class="pill" id="tutorState">就绪</span>
+      </div>
+      <div class="card">
+        <div class="tutor-engine-row"><span class="pill" id="tutorEngine">检测模型中…</span><button class="ghost-btn mini" id="btnClearTutor">清空对话</button></div>
+        <p class="hint">可问历史知识、战役背景/经过/影响，也可直接问“我刚才为什么扣分”“下一步怎么操作”。导师会读取当前地图、落点与任务快照。</p>
+        <div class="tutor-quick">
+          <button data-question="我刚才的操作怎么样？下一步怎么做？">复盘我的操作</button>
+          <button data-question="这场战役的背景、经过和影响是什么？">讲解当前战役</button>
+          <button data-question="这场战役的关键战法是什么？请在地图上带我看看。">分析关键战法</button>
+          <button data-question="我现在应该怎么操作地图完成任务？">教我操作地图</button>
+        </div>
+        <textarea id="tutorMsg" rows="3" placeholder="例如：长平之战为什么重要？或：我刚才为什么扣分？"></textarea>
+        <button class="primary wide" id="btnAskTutor">发送给 AI 导师</button>
+      </div>
+      <div class="card tutor-card">
+        <div class="tutor-chat" id="tutorChat"></div>
+        <div class="tutor-speech" id="tutorSpeech" hidden></div>
+        <div class="verify" id="tutorVerify" hidden></div>
+        <div class="tools" id="tutorTools"></div>
+      </div>
+    </section>
+
+    <!-- 朝代对比 -->
+    <section class="panel" id="panel-compare">
+      <div class="card">
+        <h3>双朝代疆域对比</h3>
+        <p class="hint">在沙盘上叠加两个朝代的半透明轮廓，观察疆域伸缩与共有区域。</p>
+        <div class="row">
+          <select id="compareA"></select>
+          <select id="compareB"></select>
+        </div>
+        <div class="row">
+          <button class="primary" id="btnCompare">叠加对比</button>
+          <button class="ghost-btn" id="btnCompareClear">清除叠加</button>
+          <button class="ghost-btn" id="btnShareScene">分享当前场景</button>
+        </div>
+        <div id="compareResult" class="result-box"></div>
+      </div>
+    </section>
+
+    <!-- 丝路贸易 -->
+    <section class="panel" id="panel-trade">
+      <div class="card">
+        <h3>丝路商人模拟 · 经营决策挑战</h3>
+        <p class="hint">观察本城与下一城行情，在仓位、路费、货损和升级之间取舍。抵达终点只是完成行程，现金达标才算真正通关。</p>
+        <div class="row">
+          <select id="tradeRoute"><option value="land">陆上丝路</option><option value="sea">海上丝路</option></select>
+          <span class="pill" id="tradeLevel">商队 Lv.1 · 容量 15</span>
+        </div>
+        <div class="trade-goal" id="tradeGoal">通关目标：抵达终点并达到指定现金</div>
+        <div class="trade-status">
+          <p>当前城市：<b id="tradeCity">长安</b>　持有金币：<b id="tradeGold">1000</b></p>
+          <p class="hint">货物：丝绸 <span id="gSilk">0</span> · 茶叶 <span id="gTea">0</span> · 瓷器 <span id="gPorcelain">0</span> · 香料 <span id="gSpice">0</span></p>
+          <p id="tradePrices" class="trade-prices"></p>
+          <p id="tradeForecast" class="trade-forecast"></p>
+          <p id="tradeStrategy" class="trade-strategy"></p>
+        </div>
+        <div class="trade-goods">
+          <button class="ghost-btn" data-goods="silk" data-action="buy">买入丝绸</button>
+          <button class="ghost-btn" data-goods="silk" data-action="sell">卖出丝绸</button>
+          <button class="ghost-btn" data-goods="tea" data-action="buy">买入茶叶</button>
+          <button class="ghost-btn" data-goods="tea" data-action="sell">卖出茶叶</button>
+          <button class="ghost-btn" data-goods="porcelain" data-action="buy">买入瓷器</button>
+          <button class="ghost-btn" data-goods="porcelain" data-action="sell">卖出瓷器</button>
+          <button class="ghost-btn" data-goods="spice" data-action="buy">买入香料</button>
+          <button class="ghost-btn" data-goods="spice" data-action="sell">卖出香料</button>
+        </div>
+        <div class="row">
+          <button class="primary" id="btnTravel">稳妥前往下一站</button>
+          <button class="ghost-btn" id="btnRiskTravel">冒险近道</button>
+          <button class="ghost-btn" id="btnTradeUpgrade">升级商队</button>
+          <button class="ghost-btn" id="btnTradeReset">重新开始</button>
+        </div>
+        <button class="primary wide trade-settle-btn" id="btnTradeSettle" style="display:none">结算本次贸易，检查是否通关</button>
+        <p id="tradeEvent" class="hint" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- 我的成长 -->
+    <section class="panel" id="panel-profile">
+      <div class="card profile-hero">
+        <div class="panel-head"><div><h3>我的成长 · 历史探索档案</h3><p class="hint">记录七朝定位、丝路解锁、战役研判与课堂竞技，让每一步探索都有迹可循。</p></div><span class="pill" id="profileMissionCount">主线 0 / 7</span></div>
+        <div class="profile-metrics">
+          <div><b id="profileDynasty">0 / 7</b><span>七朝定位</span></div>
+          <div><b id="profileSilk">0 / 19</b><span>丝路站点</span></div>
+          <div><b id="profileBattle">0 / 3</b><span>战役答题</span></div>
+          <div><b id="profilePk">0</b><span>PK 胜场</span></div>
+        </div>
+        <div class="profile-next" id="profileNext">下一目标：完成秦朝疆域与都城定位</div>
+      </div>
+      <div class="card score-card">
+        <h3>五维学习能力</h3>
+        <p class="hint">来自实操、测评和复盘记录，用于发现下一步学习重点。</p>
+        <canvas id="profileRadar" width="220" height="200"></canvas>
+      </div>
+      <div class="card">
+        <div class="panel-head"><h3>错题与 3D 场景复盘</h3><span class="pill" id="wrongTotal">0 题</span></div>
+        <p class="hint">重练仍由后端判分；答对后自动移出错题本，场景题可回到对应疆域重新观察。</p>
+        <div id="wrongBook" class="wrong-book">打开本页后自动加载错题。</div>
+        <div class="row">
+          <button class="primary" id="btnPracticeWrong">提交错题重练</button>
+          <button class="ghost-btn" id="btnLoadWrong">刷新错题</button>
+        </div>
+        <div id="wrongPracticeResult" class="result-box"></div>
+      </div>
+      <div class="card">
+        <div class="panel-head"><h3>历史探索成就</h3><span class="pill" id="profileBadgeCount">0 / 7</span></div>
+        <p class="hint">徽章只对应项目已经开放的实操、丝路、战役、贸易与 PK 玩法。</p>
+        <div id="badgeWall" class="badge-wall"></div>
+      </div>
+    </section>
+
+    <!-- 主线任务 -->
+    <section class="panel" id="panel-mission">
+      <div class="card">
+        <div class="panel-head"><div><h3>历史探索主线</h3><p class="hint">从时空定位出发，贯通丝路、经营贸易、研判战役，再进入同场竞技。</p></div><span class="pill" id="missionSummary">0 / 6 已完成</span></div>
+        <div id="missionList" class="mission-list"></div>
+        <div class="row">
+          <button class="ghost-btn" id="btnLoadMission">刷新进度</button>
+          <button class="ghost-btn" id="btnReplayMissionFinale" hidden>🎬 重播通关彩蛋</button>
+          <button class="ghost-btn" id="btnResetPk" hidden>🗑 清空 PK 数据</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div class="finale" id="silkFinale" aria-hidden="true">
+  <div class="finale-backdrop"></div>
+  <section class="finale-shell" role="dialog" aria-modal="true" aria-labelledby="finaleTitle" tabindex="-1">
+    <header class="finale-header">
+      <div class="finale-eyebrow" id="finaleEyebrow">SILK ROAD · JOURNEY COMPLETE</div>
+      <h2 id="finaleTitle">丝路全线贯通</h2>
+      <p id="finaleSub">19 站全部点亮 · 陆上＋海上丝绸之路已完成</p>
+    </header>
+    <div class="finale-video-wrap">
+      <video id="finaleVideo" src="/static/assets/silkroad-finale.mp4?v=h264-1" preload="metadata" playsinline title="点击画面暂停 / 继续"></video>
+      <div class="finale-video-shade" aria-hidden="true"></div>
+      <div class="finale-loading" id="finaleLoading">正在准备丝路彩蛋…</div>
+    </div>
+    <footer class="finale-footer">
+      <div class="finale-shortcuts"><b id="finaleBadge">🎉 全线通关</b><span>Esc 退出 · 空格暂停 / 继续</span></div>
+      <div class="finale-actions">
+        <button class="ghost-btn" id="btnFinaleSound" title="开启或关闭声音">🔊 声音</button>
+        <button class="primary" id="btnFinalePause" title="暂停或继续（空格）">⏸ 暂停</button>
+        <button class="ghost-btn" id="btnFinaleExit" title="退出彩蛋（Esc）">退出</button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/static/vendor/three.min.js?v=20261223strayfix1"></script>
+<script src="/static/js/world.js?v=20261223strayfix1"></script>
+<script src="/static/js/api.js?v=20261223strayfix1"></script>
+<script src="/static/js/scene3d.js?v=20261223strayfix1"></script>
+<script src="/static/js/pk.js?v=20261223strayfix1"></script>
+<script src="/static/js/app.js?v=20261223strayfix1"></script>
+</body>
+</html>

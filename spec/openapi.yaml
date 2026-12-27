@@ -1,0 +1,318 @@
+openapi: 3.1.0
+info:
+  title: 智境学堂 · 历史时空竞技场 API
+  version: 1.0.0
+  description: |
+    一底座 + 历史题材包的竞技测评平台。所有分数、状态、判分均在服务端产生；
+    前端只能提交原始观测量（年份 / 经纬度 / 选项下标 / 会话凭证）。
+    错误统一返回 `{"detail": str, "code": str}`。
+servers:
+  - url: http://127.0.0.1:8000
+tags:
+  - name: meta
+  - name: session
+  - name: lab
+  - name: exam
+  - name: ai
+  - name: pk
+
+paths:
+  /api/health:
+    get:
+      tags: [meta]
+      summary: 健康检查
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  pack: { type: string }
+                  version: { type: string }
+                  states:
+                    type: array
+                    items: { type: string }
+                  time: { type: number }
+
+  /api/packs:
+    get:
+      tags: [meta]
+      summary: 已安装题材包列表
+      responses: { "200": { description: OK } }
+
+  /api/pack/{pack_id}:
+    get:
+      tags: [meta]
+      summary: 题材包详情（含 3D 场景数据与任务摘要）
+      parameters:
+        - { name: pack_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: |
+            `{pack, scene:{dynasties, routes, nodes, timeline}, tasks}`
+            tasks 中不含 target 坐标（靶心只在判分后下发）
+        "404": { description: 题材包未安装 }
+
+  /api/users/login:
+    post:
+      tags: [meta]
+      summary: 登录 / 建用户（演示态，无密码）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id]
+              properties:
+                user_id: { type: string, minLength: 1, maxLength: 40 }
+                nickname: { type: string, maxLength: 24, default: "" }
+                role: { type: string, default: student }
+      responses:
+        "200": { description: "{user, mastery}" }
+        "422": { description: 多余字段被 extra=forbid 拒绝 }
+
+  /api/session/start:
+    post:
+      tags: [session]
+      summary: 创建评测会话（生成 8 题卷 + 一次性 nonce）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id]
+              properties:
+                user_id: { type: string }
+                nickname: { type: string, default: "" }
+                pack_id: { type: string, default: history_dynasty_silkroad }
+      responses:
+        "200":
+          description: "{session_id, fsm_state:'EXPLORING', pack_id, state_path, unlock}"
+
+  /api/session/{session_id}:
+    get:
+      tags: [session]
+      summary: 查询会话状态与解锁进度
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: "{session_id, fsm_state, score, unlock:{passed_labs, exam_unlocked}}" }
+        "404": { description: 会话不存在 }
+
+  /api/session/{session_id}/transition:
+    post:
+      tags: [session]
+      summary: FSM 状态迁移（服务端裁决，越级 403）
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [target]
+              properties:
+                target:
+                  type: string
+                  enum: [EXPLORING, LAB_TASK, EXAM_PK, REVIEW]
+      responses:
+        "200": { description: "{fsm_state, passed_labs}" }
+        "403":
+          description: FSM_VIOLATION，越级迁移（如未做完实操就进 EXAM_PK）
+
+  /api/lab/next:
+    get:
+      tags: [lab]
+      summary: 取下一道实操任务（少练优先推荐）
+      parameters:
+        - { name: session_id, in: query, required: true, schema: { type: string } }
+        - { name: task_id, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: "{task, attempts}，task 不含靶心坐标" }
+        "403": { description: 当前不在 LAB_TASK 状态 }
+
+  /api/lab/submit:
+    post:
+      tags: [lab]
+      summary: 提交实操落点，服务端双维判分
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [session_id, task_id, year, lat, lon]
+              properties:
+                session_id: { type: string }
+                task_id: { type: string }
+                year: { type: number, minimum: -3000, maximum: 2100 }
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lon: { type: number, minimum: -180, maximum: 180 }
+                dwell_ms: { type: integer, minimum: 0, maximum: 3600000, default: 0 }
+      responses:
+        "200":
+          description: |
+            `{result:{passed,score,year_error,angle_deg,distance_km,verdict,next_hint}, suspicious, answer_point, unlock}`
+            answer_point 仅判分后下发
+        "403": { description: FSM_VIOLATION }
+        "429": { description: 节奏异常限流（近 5 次均值 <600ms） }
+        "422": { description: 参数非法 / 多余字段 }
+
+  /api/exam/paper:
+    get:
+      tags: [exam]
+      summary: 取测评卷（自动从 EXPLORING 迁到 EXAM_PK）
+      parameters:
+        - { name: session_id, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: "{session_id, fsm_state, paper_id, nonce, limit_sec, questions[]}，questions 已脱敏（无 answer/explain）"
+        "403": { description: 未完成至少 1 项实操，不允许开考 }
+
+  /api/exam/submit:
+    post:
+      tags: [exam]
+      summary: 交卷（nonce 一次性，服务端判分并写雷达）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [session_id, nonce, answers]
+              properties:
+                session_id: { type: string }
+                nonce: { type: string }
+                answers:
+                  type: object
+                  additionalProperties: { type: integer, minimum: 0, maximum: 5 }
+                elapsed_sec: { type: number, minimum: 0, maximum: 7200, default: 0 }
+      responses:
+        "200": { description: "{score, correct, total, fsm_state:'REVIEW', details, radar, wrong}" }
+        "403": { description: FSM_VIOLATION }
+        "409": { description: DUPLICATE_NONCE，重复交卷被拦 }
+        "422": { description: 题号/选项非法，或多传 score 等字段 }
+
+  /api/exam/result/{session_id}:
+    get:
+      tags: [exam]
+      summary: 查询历史测评结果
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: "{fsm_state, score, radar, answers, submitted_at}" }
+
+  /api/mastery/{user_id}:
+    get:
+      tags: [exam]
+      summary: 用户五维学情画像
+      parameters:
+        - { name: user_id, in: path, required: true, schema: { type: string } }
+        - { name: pack_id, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: "{user_id, attempts, radar, wrong, updated_at}" }
+        "404": { description: 暂无学情画像 }
+
+  /api/ai/tools:
+    get:
+      tags: [ai]
+      summary: 导师可下发的 3D 动作白名单
+      responses:
+        "200": { description: "{whitelist, note}" }
+
+  /api/ai/tutor:
+    post:
+      tags: [ai]
+      summary: 双向 3D 联动 AI 导师（SSE 流式）
+      description: |
+        上行：前端把 3D 场景快照（state/year/lat/lon/task_id/question_id）打包上传，学生不必口述画面。
+        中行：时间差、球面距离由 Python 确定性验算，作为真值注入上下文。
+        下行：SSE 事件序列 `meta → verification → token* → tool* / tool_rejected → done`。
+        `state` 以数据库中的 FSM 状态为准；考试态带 exam_lock 护栏，只给思路不给答案。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id, session_id, pack_id]
+              properties:
+                user_id: { type: string }
+                session_id: { type: string }
+                pack_id: { type: string }
+                state:
+                  type: string
+                  enum: [EXPLORING, LAB_TASK, EXAM_PK, REVIEW]
+                  default: EXPLORING
+                task_id: { type: [string, "null"] }
+                year: { type: [number, "null"] }
+                lat: { type: [number, "null"], minimum: -90, maximum: 90 }
+                lon: { type: [number, "null"], minimum: -180, maximum: 180 }
+                question_id: { type: [string, "null"] }
+                message: { type: [string, "null"], maxLength: 300 }
+      responses:
+        "200":
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: |
+                  event: meta
+                  data: {"topic":"...","state":"LAB_TASK"}
+
+                  event: verification
+                  data: {"year_error":0.0,"angle_deg":12.4,"ok":false}
+
+                  event: token
+                  data: {"text":"你选的位置"}
+
+                  event: tool
+                  data: {"name":"fly_to_historical_site","args":{"lat":34.33,"lon":108.71,"label":"咸阳"}}
+
+                  event: done
+                  data: {"tool_count":1}
+        "404": { description: 会话不存在 }
+
+  /api/pk/history:
+    get:
+      tags: [pk]
+      summary: 最近 PK 战绩
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, default: 10, maximum: 50 } }
+      responses:
+        "200": { description: "{matches[]}" }
+
+  /ws/pk/{room_code}:
+    get:
+      tags: [pk]
+      summary: 多人抢答 PK（WebSocket）
+      description: |
+        连接参数：`?nickname=<昵称>&mode=1v1|class`。
+        1v1：3 秒内不足 2 人 → 生成幽灵玩家陪练并广播 `ghost_joined`。
+        class：百人同屏（上限 100），房主发 start 开局。
+        一局 5 题，每题 15 秒，服务端时间戳锚定计分。
+        客户端→服务端：`{"type":"answer","choice":int}`、`{"type":"start"}`（class 房主）、`{"type":"ping"}`。
+        服务端→客户端：`joined / lobby / ghost_joined / start / question / answered / reveal / finished / left / error / pong`。
+      responses:
+        "101": { description: 协议升级成功 }
+
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        detail: { type: string }
+        code: { type: string, example: FSM_VIOLATION }
